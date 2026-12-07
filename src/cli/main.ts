@@ -4,11 +4,12 @@
  * and `diff` land on D2–D4 and plug in here.
  */
 
-import { realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { readSession } from '../ingest/read.ts'
+import { KNOWN_SCHEMA_VERSIONS, isKnownSchemaVersion } from '../model/normalize.ts'
 import type { Tape } from '../model/tape.ts'
 import { attributeSession, formatTokens, share } from '../report/attribute.ts'
 import type { SessionAttribution } from '../report/attribute.ts'
@@ -279,8 +280,37 @@ export function renderCompare(result: CompareResult): string {
   return out.join('\n')
 }
 
+/** The version npm serves, read from the package manifest beside `dist/`. */
+const VERSION: string = (() => {
+  try {
+    const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
+      version?: string
+    }
+    return manifest.version ?? '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+})()
+
+/**
+ * A session whose schema this build has no fixture for still parses, but its
+ * numbers are guesses. Say so on stderr rather than let a 0 look like a fact.
+ */
+function noteSchema(tape: Tape): void {
+  const version = tape.session.schemaVersion
+  if (isKnownSchemaVersion(version)) return
+  process.stderr.write(
+    `warning: ${tape.session.id}: schema v${version} is unknown to this build ` +
+      `(no fixture for v${version}; v${KNOWN_SCHEMA_VERSIONS.join(', v')} are verified) — figures may be wrong\n`
+  )
+}
+
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv
+  if (command === '--version' || command === '-v' || command === 'version') {
+    process.stdout.write(`dsh-trace ${VERSION}\n`)
+    return 0
+  }
   if (command === undefined || command === '--help' || command === '-h' || command === 'help') {
     process.stdout.write(USAGE)
     return command === undefined ? 2 : 0
@@ -371,6 +401,7 @@ export async function main(argv: string[]): Promise<number> {
       const totals = result.totals
       process.stdout.write(
         `${totals.sessions} sessions${totals.failed > 0 ? ` (${totals.failed} unreadable)` : ''}` +
+          `${totals.unknownSchema > 0 ? ` (${totals.unknownSchema} unknown schema)` : ''}` +
           ` · ${formatTokens(totals.prompt)} prompt · ${share(totals.carried, totals.prompt)} carried` +
           ` · ${formatTokens(totals.fresh)} fresh · ${totals.cacheMisses} cache misses` +
           ` · ${totals.toolCalls} tool calls\n\n`
@@ -457,6 +488,8 @@ export async function main(argv: string[]): Promise<number> {
       process.stderr.write(`${(error as Error).message}\n`)
       return 1
     }
+    noteSchema(left)
+    noteSchema(right)
     const result = diffTapes(left, right, { limit: numberArg('--limit', 10) })
     if (json) {
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
@@ -475,6 +508,7 @@ export async function main(argv: string[]): Promise<number> {
     process.stderr.write(`${(error as Error).message}\n`)
     return 1
   }
+  noteSchema(tape)
 
   if (command === 'report') {
     const attribution = attributeSession(tape)

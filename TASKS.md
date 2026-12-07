@@ -127,3 +127,4 @@
 - D5：完成（提前）。scan 落地，2 秒跑完 383 份；顺手发现跨 turn 的上下文重发没被计入，归因改为 session 级链式，carried 从 92.5% 修正到 98.6%。
 - D6：完成。发版流程跑通（pack → 干净安装 → 四个命令全过），dry-run 41 kB/27 文件。真实发布卡在 npm 未登录。顺带修了两个只会在"装上去用"时出现的 bug：软链入口判断失败导致 CLI 静默退出、EPIPE 崩溃。
 - D7：完成。文章定稿（~2,600 字），三个数字互相印证；简历四条中英版回填。分发（X 帖、catalog 提交）留待人工。
+- D8：完成。坏输入从"栈崩溃"改成一句 `path: reason` 并以 1 退出（缺失文件、截断 zstd），未知 schema（v5+）在 stderr 报警并计入 `scan` 的 `unknownSchema`，单文件 > 200 MiB 在读之前拒绝，`--version`、CI（typecheck + test + build + dist 冒烟）。41 → 47 用例，全绿；真实语料 1079 份 3.65s 无告警。**发布仍卡在 npm 未登录**：`pnpm publish` 需人工。

@@ -14,6 +14,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { readSession } from '../ingest/read.ts'
+import { isKnownSchemaVersion } from '../model/normalize.ts'
 import { promptTokens } from '../model/tape.ts'
 import type { Tape } from '../model/tape.ts'
 import { attributeSession } from './attribute.ts'
@@ -22,6 +23,8 @@ import type { RepeatFinding, ToolAttribution } from './attribute.ts'
 export interface ScanTotals {
   sessions: number
   failed: number
+  /** Sessions whose schema version has no fixture in this build. */
+  unknownSchema: number
   skipped: number
   events: number
   turns: number
@@ -138,6 +141,11 @@ function buildFindings(result: Omit<ScanResult, 'findings'>): string[] {
   findings.push(
     `the most expensive 10% of turns produced ${formatPercent(result.concentration)} of all prompt tokens (median turn ${result.turnPrompt.p50.toLocaleString()} tokens, p99 ${result.turnPrompt.p99.toLocaleString()})`
   )
+  if (totals.unknownSchema > 0) {
+    findings.push(
+      `${totals.unknownSchema} session(s) use a schema this build has no fixture for; their figures are best-effort`
+    )
+  }
   if (totals.cacheMisses > 0) {
     findings.push(
       `${totals.cacheMisses} cache misses across ${totals.sessions} sessions re-billed ${(totals.uncached / 1e6).toFixed(2)}M input tokens at full rate`
@@ -189,6 +197,7 @@ export function aggregate(tapes: Array<Tape | null>, options: { top?: number } =
   const totals: ScanTotals = {
     sessions: 0,
     failed: 0,
+    unknownSchema: 0,
     skipped: 0,
     events: 0,
     turns: 0,
@@ -214,6 +223,7 @@ export function aggregate(tapes: Array<Tape | null>, options: { top?: number } =
     }
     const attribution = attributeSession(tape)
     totals.sessions += 1
+    if (!isKnownSchemaVersion(tape.session.schemaVersion)) totals.unknownSchema += 1
     totals.skipped += tape.stats.skipped
     totals.events += tape.stats.events
     totals.turns += attribution.totals.turns

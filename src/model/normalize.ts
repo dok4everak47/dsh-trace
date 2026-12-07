@@ -306,6 +306,14 @@ export function createTapeBuilder(session: TapeSession): TapeBuilder {
   return { push, finish }
 }
 
+/** Schema versions this build has fixtures for: v0, v3 and v4. */
+export const KNOWN_SCHEMA_VERSIONS: readonly number[] = [0, 3, 4]
+
+/** True for a version whose event shapes were verified against real logs. */
+export function isKnownSchemaVersion(version: number): boolean {
+  return KNOWN_SCHEMA_VERSIONS.includes(version)
+}
+
 export function sessionFromHeader(event: RawEvent): TapeSession | undefined {
   if (asString(event['type']) !== 'session') return undefined
   const id = asString(event['id'])

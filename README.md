@@ -54,6 +54,7 @@ dsh-trace diff   <a.jsonl.zstd> <b.jsonl.zstd>
 dsh-trace scan   ~/.dsh/sessions --html scan.html
 dsh-trace compare <before-dir> <after-dir> [--label-a before --label-b after]
 dsh-trace html   <session.jsonl.zstd> -o report.html [--diff <other>]
+dsh-trace --version
 ```
 
 Every command takes `--json` where a machine-readable form makes sense.
@@ -93,6 +94,11 @@ never quietly assigned to a tool.
 - `diff` compares tool-call sequences, not conversation text.
 - v0 (older `session.jsonl.zstd`) and v4 logs are both supported; v3 sessions in
   the wild contain no turns and produce an empty tape rather than an error.
+- A schema version it has no fixture for (v5 and later) still parses, but the
+  numbers are a guess: the CLI says so on stderr, `scan` counts them, and it
+  never prints a confident 0 for a log it does not understand.
+- One file above 200 MiB is refused before it is read. DSH writes a few MiB per
+  session; anything that large was passed by mistake.
 
 ## Design notes
 
